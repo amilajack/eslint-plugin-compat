@@ -993,5 +993,32 @@ ruleTester.run("compat", rule, {
         },
       ],
     },
+    {
+      code: "navigation.back",
+      settings: { browsers: ["chrome 100"] },
+      errors: [
+        {
+          message: "Navigation.back() is not supported in Chrome 100",
+        },
+      ],
+    },
+    {
+      code: "window.navigation.back",
+      settings: { browsers: ["chrome 100"] },
+      errors: [
+        {
+          message: "Navigation.back() is not supported in Chrome 100",
+        },
+      ],
+    },
+    {
+      code: "globalThis.navigation.back",
+      settings: { browsers: ["chrome 100"] },
+      errors: [
+        {
+          message: "Navigation.back() is not supported in Chrome 100",
+        },
+      ],
+    },
   ],
 });
