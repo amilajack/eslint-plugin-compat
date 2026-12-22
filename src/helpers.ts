@@ -315,7 +315,19 @@ export function lintMemberExpression(
         ? rawProtoChain.slice(1)
         : rawProtoChain;
     const protoChainId = protoChain.join(".");
-    const failingRule = rulesMap.get(protoChainId);
+    let failingRule = rulesMap.get(protoChainId);
+    if (
+      !failingRule &&
+      protoChain !== rawProtoChain &&
+      protoChain.length === 2 &&
+      browserGlobals.has(protoChain[0])
+    ) {
+      failingRule = findMemberRuleByGlobalObjectCasing(
+        rulesMap,
+        protoChain[0],
+        protoChain[1]
+      );
+    }
     if (failingRule) {
       checkNotInsideIfStatementAndReport(
         context,
