@@ -315,6 +315,25 @@ ruleTester.run("compat", rule, {
       `,
       settings: { browsers: ["ie 9"] },
     },
+    // Local variables are resolved by scope
+    {
+      code: `
+        function convertInputType() {
+          const { navigator } = window;
+          return navigator.serviceWorker;
+        }
+      `,
+      settings: { browsers: ["safari 10.1"] },
+    },
+    {
+      code: `
+        const { navigator } = window;
+        function register() {
+          return navigator.serviceWorker;
+        }
+      `,
+      settings: { browsers: ["safari 10.1"] },
+    },
     {
       code: "document.documentElement()",
       settings: { browsers: ["Safari 11", "Opera 57", "Edge 17"] },
@@ -429,6 +448,50 @@ ruleTester.run("compat", rule, {
         {
           message:
             "navigator.serviceWorker() is not supported in Safari 10.1",
+        },
+      ],
+    },
+    // A local variable should NOT suppress errors outside of its scope
+    {
+      code: `
+        function convertInputType() {
+          const { navigator } = window;
+          return navigator.maxTouchPoints;
+        }
+        navigator.serviceWorker;
+      `,
+      settings: { browsers: ["safari 10.1"] },
+      errors: [
+        {
+          message: "navigator.serviceWorker() is not supported in Safari 10.1",
+          line: 6,
+        },
+      ],
+    },
+    {
+      code: `
+        items.map(fetch => fetch.id);
+        fetch("/api");
+      `,
+      settings: { browsers: ["ie 9"] },
+      errors: [
+        {
+          message: "fetch is not supported in IE 9",
+          line: 3,
+        },
+      ],
+    },
+    {
+      code: `
+        items.map(fetch => fetch.id);
+        fetch("/api");
+      `,
+      languageOptions: { globals: { fetch: "readonly" } },
+      settings: { browsers: ["ie 9"] },
+      errors: [
+        {
+          message: "fetch is not supported in IE 9",
+          line: 3,
         },
       ],
     },

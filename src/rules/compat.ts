@@ -5,7 +5,7 @@
  *   Tells eslint to lint certain nodes  (lintCallExpression, lintMemberExpression, lintNewExpression)
  *   Gets protochain for the ESLint nodes the plugin is interested in
  */
-import { Rule } from "eslint";
+import { Rule, Scope } from "eslint";
 import findUp from "find-up";
 import fs from "fs";
 import memoize from "lodash.memoize";
@@ -34,22 +34,22 @@ type ESLint = {
   [astNodeTypeName: string]: (node: ESLintNode) => void;
 };
 
-function getName(node: ESLintNode): string {
+function getRootNode(node: ESLintNode): ESLintNode {
   switch (node.type) {
     case "NewExpression": {
-      return node.callee!.name;
+      return node.callee!;
     }
     case "MemberExpression": {
-      return node.object!.name;
+      return node.object!;
     }
     case "ExpressionStatement": {
-      return node.expression!.name;
+      return node.expression!;
     }
     case "CallExpression": {
-      return node.callee!.name;
+      return node.callee!;
     }
     case "Literal": {
-      return node.type;
+      return node;
     }
     default:
       throw new Error("not found");
@@ -288,7 +288,15 @@ export default {
       });
     };
 
-    const identifiers = new Set();
+    // Globals are either unresolved or have no definition in the linted file
+    const isLocalVariable = (node: ESLintNode): boolean =>
+      sourceCode.scopeManager.scopes.some((scope: Scope.Scope) =>
+        scope.references.some(
+          (reference) =>
+            (reference.identifier as unknown) === node &&
+            Boolean(reference.resolved?.defs.length)
+        )
+      );
 
     return {
       CallExpression: lintCallExpression.bind(
@@ -326,30 +334,13 @@ export default {
         ruleMaps.literal,
         sourceCode
       ),
-      // Keep track of all the defined variables. Do not report errors for nodes that are not defined
-      Identifier(node: ESLintNode) {
-        if (node.parent) {
-          const { type } = node.parent;
-          if (
-            type === "Property" || // ex. const { Set } = require('immutable');
-            type === "FunctionDeclaration" || // ex. function Set() {}
-            type === "FunctionExpression" || // ex. arr.map(function(Set) {})
-            type === "ArrowFunctionExpression" || // ex. arr.map(Set => Set.id)
-            type === "VariableDeclarator" || // ex. const Set = () => {}
-            type === "ClassDeclaration" || // ex. class Set {}
-            type === "ImportDefaultSpecifier" || // ex. import Set from 'set';
-            type === "ImportSpecifier" || // ex. import {Set} from 'set';
-            type === "ImportDeclaration" // ex. import {Set} from 'set';
-          ) {
-            identifiers.add(node.name);
-          }
-        }
-      },
       "Program:exit": () => {
-        // Get a map of all the variables defined in the root scope (not the global scope)
-        // const variablesMap = context.getScope().childScopes.map(e => e.set)[0];
+        // Do not report errors for variables that are defined in the linted file
         errors
-          .filter((error) => !identifiers.has(getName(error.node)))
+          .filter((error) => {
+            const root = getRootNode(error.node);
+            return root.type !== "Identifier" || !isLocalVariable(root);
+          })
           .forEach((node) => context.report(node as Rule.ReportDescriptor));
       },
     };
